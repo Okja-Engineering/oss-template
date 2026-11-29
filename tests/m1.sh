@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Measure 1's local half, through render (AC29, AC28's m1 job).
+# Measure 1's local half, through verify and a clone (AC29, AC28's m1 job).
 #
 # usage: tests/m1.sh [FIXTURE...]   (default: every tests/answers/*.env)
 #
@@ -10,7 +10,11 @@
 # README.md is `# NAME`, then DESCRIPTION; LICENSE is the Apache-2.0 text
 # for apache-2.0, `Copyright HOLDER. All rights reserved.` for none;
 # GOVERNANCE.md lists each DECIDERS item; CODE_OF_CONDUCT.md gives COC_CONTACT.
-# It judges HEAD, so commit before running it.
+# Then it runs bin/verify, the clone command it prints, with <dir> a new
+# path, and bin/setup in the clone, and asserts: the clone's HEAD is on main
+# at the SHA verify.md records, its work tree is byte-equal to the target,
+# and its bin/check and tests/run-all.sh pass. It judges HEAD, so commit
+# before running it.
 set -u
 set -o pipefail
 export LC_ALL=C
@@ -45,6 +49,7 @@ run() {
   shift
   out=$(cd "$WT" && "$@" 2>&1)
   st=$?
+  RUN_OUT=$out
   if [ "$st" = 0 ]; then
     assert_pass "$step"
   else
@@ -107,6 +112,24 @@ $(value "$fixture" DESCRIPTION)" "$(head -n 3 "$target/README.md")" "$name: READ
   done
   assert_contains "$(cat "$target/CODE_OF_CONDUCT.md")" "$(value "$fixture" COC_CONTACT)" \
     "$name: CODE_OF_CONDUCT.md gives COC_CONTACT"
+  clone "$name" "$target"
+}
+
+# clone NAME TARGET: bin/verify NAME, then the clone command it prints, with
+# <dir> a new path, and bin/setup in the clone.
+clone() {
+  local name=$1 target=$2 dir="$SCRATCH/clones/$1" cmd sha
+  run "bin/verify $name" bin/verify "$name" || return
+  cmd=$(printf '%s\n' "$RUN_OUT" | sed -n 's/^  \(mkdir <dir> .*\)$/\1/p')
+  sha=$(awk 'index($0, "sha: ") == 1 { print substr($0, 6); exit }' "$WT/stages/03-verify/output/$name/verify.md")
+  mkdir -p "$SCRATCH/clones"
+  run "$name: the clone command" bash -c "${cmd//<dir>/\"$dir\"}" || return
+  run "$name: bin/setup in the clone" "$dir/bin/setup" || return
+  assert_eq "refs/heads/main $sha" "$(git -C "$dir" symbolic-ref HEAD) $(git -C "$dir" rev-parse HEAD)" \
+    "$name: the clone's HEAD is on main at the recorded SHA"
+  assert_eq "" "$(diff -r -x .git "$target" "$dir" 2>&1)" "$name: the clone's work tree is byte-equal to the target"
+  run "$name: bin/check in the clone" "$dir/bin/check"
+  run "$name: tests/run-all.sh in the clone" "$dir/tests/run-all.sh"
 }
 
 if [ "$#" = 0 ]; then
