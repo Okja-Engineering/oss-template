@@ -7,4 +7,5 @@
 3. Who holds the copyright in a repository with no licence? (`COPYRIGHT_HOLDER`, text; default `{{OWNER}}`)
 4. Who are a repository's deciders, by name, separated by commas? (`DECIDERS`, list; no default)
 5. Where do code of conduct reports go: an https:// URL or an email address? (`COC_CONTACT`, email-or-url; default `not yet set`)
-6. Who makes each repository's first commit, as Name <address>, the address at users.noreply.github.com or ending .invalid? (`COMMIT_IDENTITY`, identity; default `{{OWNER}} <{{OWNER}}@users.noreply.github.com>`)
+6. Where is this workspace on GitHub, as https://github.com/OWNER/REPOSITORY? (`WORKSPACE_URL`, url; default `https://github.com/Okja-Engineering/repo-scaffolder`)
+7. Who makes each repository's first commit, as Name <address>, the address at users.noreply.github.com or ending .invalid? (`COMMIT_IDENTITY`, identity; default `{{OWNER}} <{{OWNER}}@users.noreply.github.com>`)
