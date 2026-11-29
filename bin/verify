@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+# Stage 03's script (AC13's core, as plan.md § B cuts it down): it judges a
+# rendered run's target against its render, runs the produced repository's
+# own checks and suites in judge/, and only when they pass makes the root
+# commit in repo.git, recording each run in verify.md, under
+# stages/03-verify/output/NAME/.
+#
+# usage: bin/verify NAME
+#
+# Under hermetic git (bin/lib/git.sh), it walks the target render.md names
+# against render.md's file list, with no git, and fingerprints it in a
+# private GIT_DIR (bin/lib/render.sh), refusing a target unlike its render:
+# unlike render.md's fingerprint on a first run, verify.md holding no `sha:`
+# line, and unlike the tree verify.md records on a rerun. It fills a fresh
+# judge/ from the target, gives it its own .git with the file list added,
+# and runs `bin/check --staged` and `tests/run-all.sh` there. A first run
+# whose checks both pass makes repo.git afresh, a bare repository with
+# receive.hideRefs set to refs/verify, fingerprints the target into it,
+# commits that tree as the run's COMMIT_IDENTITY with the message `Initial
+# commit`, and only then points refs/verify/root at it. A rerun commits
+# nothing. Each run appends its result to verify.md: a pass with its SHA and
+# tree, or a failure, with each command's exit code and output. A pass
+# prints the clone command.
+# Exit 0 on a pass, 1 on a refusal or a failure, 2 on a usage error.
+set -u
+set -o pipefail
+export LC_ALL=C
+here=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
+ws=$(CDPATH='' cd -- "$here/.." && pwd)
+# shellcheck source-path=SCRIPTDIR source=../foundation/bin/lib/tree.sh
+. "$here/../foundation/bin/lib/tree.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/answers.sh
+. "$here/lib/answers.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/discard.sh
+. "$here/lib/discard.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/git.sh
+. "$here/lib/git.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/render.sh
+. "$here/lib/render.sh"
+
+usage() {
+  printf 'bin/verify: %s\n' "$1" >&2
+  printf '%s\n' 'usage: bin/verify NAME' >&2
+  exit 2
+}
+refuse() { # LINE...: each line not empty, out, then exit 1
+  local line
+  for line in "$@"; do
+    [ -z "$line" ] || printf 'bin/verify: %s\n' "$line" >&2
+  done
+  exit 1
+}
+[ "$#" = 1 ] || usage "NAME, and nothing else, is required"
+name=$1
+
+# The private directory, under TMPDIR made absolute; the produced run's
+# temporary files go there too.
+tmpdir=${TMPDIR:-/tmp}
+case "$tmpdir" in
+  /*) ;;
+  *) tmpdir=$PWD/$tmpdir ;;
+esac
+work=$(mktemp -d "$tmpdir/verify.XXXXXX") || refuse "cannot make a temporary directory"
+trap 'rm -rf -- "$work"' EXIT
+TMPDIR=$work
+export TMPDIR
+git_hermetic
+fault=$(git_version_ok) || refuse "$fault"
+cd "$ws" || refuse "cannot enter the workspace $ws"
+
+# The anchors: render.md's target, fingerprint and file list, and the run's
+# COMMIT_IDENTITY.
+fault=$(answers_check shared/answers.tsv NAME "$name") || refuse "$fault"
+render_md=stages/02-render/output/$name/render.md
+[ -f "$render_md" ] || refuse "the run $name is not rendered; render it with bin/render $name at stage 02"
+{ target=$(answers_record "$render_md" target) && fp=$(answers_record "$render_md" fingerprint); } ||
+  refuse "cannot read the target and fingerprint from $render_md"
+list=$(awk 'f { if (f++ > 1) print; next } $0 == "## Files" { f = 1 }' "$render_md") ||
+  refuse "cannot read the file list from $render_md"
+answers=stages/01-ask/output/$name/answers.env
+identity=$(answers_get "$answers" COMMIT_IDENTITY) ||
+  refuse "$answers holds no COMMIT_IDENTITY; give the run its answers again with bin/ask run $name --redo at stage 01"
+fault=$(answers_check shared/answers.tsv COMMIT_IDENTITY "$identity") ||
+  refuse "$answers: $fault; change it with bin/ask run $name --redo --setup-override \"COMMIT_IDENTITY=Name <address>\" at stage 01"
+
+outd=stages/03-verify/output/$name
+verify_md=$outd/verify.md
+judge=$outd/judge
+repo=$outd/repo.git
+mkdir -p "$outd" || refuse "cannot make $outd"
+[ -f "$verify_md" ] || printf '# Verify of %s\n' "$name" >"$verify_md" || refuse "cannot write $verify_md"
+# A first run is one whose verify.md records no SHA; a lookup that fails is
+# never read as none (decision 228).
+sha=$(answers_record "$verify_md" sha)
+case $? in
+  0) ;;
+  1) sha="" ;;
+  *) refuse "cannot read $verify_md" ;;
+esac
+# The tree the target is judged against: the render's fingerprint on a first
+# run, the tree verify.md records on a rerun.
+want=$fp
+if [ -n "$sha" ]; then
+  want=$(answers_record "$verify_md" tree) || refuse "$verify_md records the SHA $sha but no tree"
+fi
+
+# record RESULT LINE...: a run's result, appended to verify.md; a line that
+# starts with four spaces is a command's output, so no output line is read
+# as a record's own.
+record() {
+  printf '\n## %s: %s\n\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >>"$verify_md" &&
+    shift && printf '%s\n' "$@" >>"$verify_md"
+}
+# output FILE: FILE's text, each line indented four spaces.
+output() { sed 's/^/    /' "$1"; }
+# fail WHAT DETAIL ROUTE: a failure, recorded, then refused.
+fail() {
+  record fail "$1" "$2" || printf 'bin/verify: cannot write %s\n' "$verify_md" >&2
+  refuse "$1" "$2" "$3"
+}
+
+# The target against its render.
+unlike="the target $target is not its render; with the operator's yes to \"remove $target\", run bin/render $name --replace --remove \"$target\" at stage 02; without it, the target is left alone"
+out=$(render_walk "$target" "$list") || fail "the walk refuses the target" "$out" "$unlike"
+got=$(render_fingerprint "$target" "$list") || fail "cannot fingerprint the target" "$got" "$unlike"
+[ "$got" = "$want" ] || fail "the target's fingerprint is $got, not $want" "" "$unlike"
+
+# The produced run, in a fresh judge/ with its own .git.
+fault=$(discard_remove "$judge") || refuse "$fault"
+{ mkdir "$judge" && cp -Rp "$target/." "$judge/"; } || refuse "cannot fill $judge from the target"
+printf '%s\n' "$list" | tr '\n' '\0' >"$work/paths" || refuse "cannot list the paths to add"
+{ git init -q --template= --object-format=sha1 -b main "$judge" >/dev/null &&
+  git -C "$judge" --literal-pathspecs add --pathspec-from-file="$work/paths" --pathspec-file-nul; } ||
+  refuse "cannot give $judge its own .git holding the file list"
+(cd "$judge" && bin/check --staged) >"$work/check" 2>&1
+check_st=$?
+(cd "$judge" && tests/run-all.sh) >"$work/tests" 2>&1
+tests_st=$?
+ran=$(printf 'bin/check --staged: exit %s\n\n%s\n\ntests/run-all.sh: exit %s\n\n%s\n' \
+  "$check_st" "$(output "$work/check")" "$tests_st" "$(output "$work/tests")")
+if [ "$check_st" != 0 ] || [ "$tests_st" != 0 ]; then
+  fail "a produced check or suite failed in $judge" "$ran" \
+    "the fix goes in the workspace, merged by its own pull request; then render again with bin/render $name --replace --remove \"$target\" at stage 02, with the operator's yes to \"remove $target\""
+fi
+
+# A first run's commit: the target's tree, as COMMIT_IDENTITY, on
+# refs/verify/root alone, which receive.hideRefs keeps from every push.
+if [ -z "$sha" ]; then
+  fault=$(discard_remove "$repo") || refuse "$fault"
+  { git init -q --bare --template= --object-format=sha1 -b main "$repo" >/dev/null &&
+    git --git-dir="$repo" config receive.hideRefs refs/verify; } || refuse "cannot make $repo"
+  got=$(render_fingerprint "$target" "$list" "$repo") || fail "cannot fingerprint the target into $repo" "$got" "$unlike"
+  [ "$got" = "$fp" ] || fail "target changed while verify ran; run bin/verify again" "" ""
+  who=${identity% <*}
+  address=${identity##*<}
+  address=${address%>}
+  sha=$(GIT_AUTHOR_NAME=$who GIT_AUTHOR_EMAIL=$address GIT_COMMITTER_NAME=$who GIT_COMMITTER_EMAIL=$address \
+    git --git-dir="$repo" commit-tree "$fp" -m 'Initial commit') || refuse "cannot commit the target's tree in $repo"
+  got=$(git --git-dir="$repo" log -1 --format='%an <%ae>%n%cn <%ce>%n%T' "$sha") &&
+    [ "$got" = "$identity"$'\n'"$identity"$'\n'"$fp" ] ||
+    refuse "the commit $sha in $repo is not the target's tree as $identity"
+  git --git-dir="$repo" update-ref refs/verify/root "$sha" "" || refuse "cannot point refs/verify/root at $sha"
+  record pass "sha: $sha" "tree: $fp" '' "$ran" || refuse "cannot write $verify_md"
+else
+  record pass "a rerun, committing nothing; the recorded SHA stays $sha" '' "$ran" || refuse "cannot write $verify_md"
+fi
+
+# The clone command, the operator's <dir> a new path outside the target.
+from=$ws/$repo
+case "$from" in
+  *[!A-Za-z0-9/._-]*) from="'${from//\'/\'\\\'\'}'" ;;
+esac
+printf 'bin/verify: %s passes; its first commit is %s, on refs/verify/root in %s\n' "$name" "$sha" "$repo"
+printf 'For a working repository, run this with <dir> a new path outside the target, then bin/setup in <dir>:\n'
+printf '  mkdir <dir> && git init --template= --object-format=sha1 -b main <dir> && git -C <dir> config core.autocrlf false && git -C <dir> config core.eol lf && git -C <dir> fetch --no-tags %s refs/verify/root && git -C <dir> checkout -B main %s\n' \
+  "$from" "$sha"
