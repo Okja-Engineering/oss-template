@@ -59,4 +59,10 @@ no DECIDERS 'A Person,, B Person'
 no DECIDERS 'a.person@example.org'
 default DECIDERS ''
 
+ok COC_CONTACT 'not yet set, so launch waits on it'
+ok COC_CONTACT 'https://example.org/conduct'
+ok COC_CONTACT 'conduct@example.invalid'
+no COC_CONTACT 'ask a maintainer'
+default COC_CONTACT 'not yet set, so launch waits on it'
+
 assert_done
