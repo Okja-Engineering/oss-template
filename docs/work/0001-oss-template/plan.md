@@ -115,7 +115,7 @@ Ruling 25 accepted these cuts (decision 234): 32 rows whole, and 10 in part (3.1
 
 ### Cases the slices leave out
 
-A slice tests only what its Done-when says. Each partly deferred AC's other proof cases wait here, by name, with the rows above, and gate no slice until they return (spec line 5, AC30).
+A slice tests only what its Done-when says. Each partly deferred AC's other proof cases wait here, by name, with the rows above, and gate no slice until they return (the spec's preamble and AC30).
 - **AC6** (B): `COMMIT_IDENTITY`'s byte-edge cases, an empty name, the names `Foo\` and `\Foo`, the addresses `'foo@users.noreply.github.com` and `fo>o@users.noreply.github.com`, and `Foo.` and `.Foo` accepted; `CODEOWNERS`'s cases, with 10.4.
 - **AC7**: `--redo` on an attempted or a published run, with 4.2.
 - **AC9**: `--replace` on an attempted or a published run, with 4.2.
