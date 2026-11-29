@@ -6,3 +6,4 @@
 2. Which directory, outside the workspace, holds the targets? (`TARGET_ROOT`, path; default `~/Development/{{OWNER}}`)
 3. Who holds the copyright in a repository with no licence? (`COPYRIGHT_HOLDER`, text; default `{{OWNER}}`)
 4. Who are a repository's deciders, by name, separated by commas? (`DECIDERS`, list; no default)
+5. Where do code of conduct reports go: an https:// URL or an email address? (`COC_CONTACT`, email-or-url; default `not yet set, so launch waits on it`)

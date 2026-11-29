@@ -9,7 +9,7 @@
 # bin/render, and asserts on the target: the document set is present;
 # README.md is `# NAME`, then DESCRIPTION; LICENSE is the Apache-2.0 text
 # for apache-2.0, `Copyright HOLDER. All rights reserved.` for none;
-# GOVERNANCE.md lists each DECIDERS item.
+# GOVERNANCE.md lists each DECIDERS item; CODE_OF_CONDUCT.md gives COC_CONTACT.
 # It judges HEAD, so commit before running it.
 set -u
 set -o pipefail
@@ -24,7 +24,7 @@ WS=$(CDPATH='' cd -- "$TEST_DIR/.." && pwd)
 # The blob id of https://www.apache.org/licenses/LICENSE-2.0.txt.
 APACHE_BLOB=d645695673349e3947e8e5ae42332d0ac3164cd7
 DOCUMENTS='README.md LICENSE AGENTS.md CLAUDE.md CONTRIBUTING.md GOVERNANCE.md
-  docs/adr/README.md docs/rfcs/README.md docs/templates/intent.md
+  CODE_OF_CONDUCT.md SECURITY.md CHANGELOG.md docs/adr/README.md docs/rfcs/README.md docs/templates/intent.md
   docs/templates/spec.md docs/templates/plan.md docs/templates/rfc.md
   docs/templates/adr.md'
 
@@ -105,6 +105,8 @@ $(value "$fixture" DESCRIPTION)" "$(head -n 3 "$target/README.md")" "$name: READ
     item=${item%"${item##*[! ]}"}
     assert_eq yes "$(grep -Fqx -- "- $item" "$target/GOVERNANCE.md" && echo yes)" "$name: GOVERNANCE.md lists $item"
   done
+  assert_contains "$(cat "$target/CODE_OF_CONDUCT.md")" "$(value "$fixture" COC_CONTACT)" \
+    "$name: CODE_OF_CONDUCT.md gives COC_CONTACT"
 }
 
 if [ "$#" = 0 ]; then
