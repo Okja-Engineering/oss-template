@@ -8,7 +8,8 @@
 # setup fields, TARGET_ROOT a temporary directory, then bin/ask confirm and
 # bin/render, and asserts on the target: the document set is present;
 # README.md is `# NAME`, then DESCRIPTION; LICENSE is the Apache-2.0 text
-# for apache-2.0, `Copyright HOLDER. All rights reserved.` for none.
+# for apache-2.0, `Copyright HOLDER. All rights reserved.` for none;
+# GOVERNANCE.md lists each DECIDERS item.
 # It judges HEAD, so commit before running it.
 set -u
 set -o pipefail
@@ -22,7 +23,10 @@ WS=$(CDPATH='' cd -- "$TEST_DIR/.." && pwd)
 
 # The blob id of https://www.apache.org/licenses/LICENSE-2.0.txt.
 APACHE_BLOB=d645695673349e3947e8e5ae42332d0ac3164cd7
-DOCUMENTS='README.md LICENSE AGENTS.md CLAUDE.md'
+DOCUMENTS='README.md LICENSE AGENTS.md CLAUDE.md CONTRIBUTING.md GOVERNANCE.md
+  docs/adr/README.md docs/rfcs/README.md docs/templates/intent.md
+  docs/templates/spec.md docs/templates/plan.md docs/templates/rfc.md
+  docs/templates/adr.md'
 
 SCRATCH=$(mktemp -d)
 SCRATCH=$(CDPATH='' cd -P -- "$SCRATCH" && pwd -P)
@@ -53,7 +57,7 @@ run() {
 value() { answers_get "$1" "$2"; }
 
 m1() {
-  local fixture=$1 name args=() overrides=() line field scope target doc license
+  local fixture=$1 name args=() overrides=() line field scope target doc license rest item
   name=$(value "$fixture" NAME) || {
     assert_fail "$fixture holds NAME"
     return
@@ -92,6 +96,15 @@ $(value "$fixture" DESCRIPTION)" "$(head -n 3 "$target/README.md")" "$name: READ
       ;;
     *) assert_fail "$name: a LICENSE of $license has a test" ;;
   esac
+  # Each DECIDERS item, trimmed, is a line `- ITEM` of GOVERNANCE.md.
+  rest=$(value "$fixture" DECIDERS),
+  while [ -n "$rest" ]; do
+    item=${rest%%,*}
+    rest=${rest#*,}
+    item=${item#"${item%%[! ]*}"}
+    item=${item%"${item##*[! ]}"}
+    assert_eq yes "$(grep -Fqx -- "- $item" "$target/GOVERNANCE.md" && echo yes)" "$name: GOVERNANCE.md lists $item"
+  done
 }
 
 if [ "$#" = 0 ]; then

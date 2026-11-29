@@ -54,4 +54,9 @@ ok COPYRIGHT_HOLDER 'Søren & Co \ Ltd = Holder'
 no COPYRIGHT_HOLDER 'legal@example.org'
 default COPYRIGHT_HOLDER '{{OWNER}}'
 
+ok DECIDERS 'Zoë Ångström, R&D Lead \ Ops = Chair'
+no DECIDERS 'A Person,, B Person'
+no DECIDERS 'a.person@example.org'
+default DECIDERS ''
+
 assert_done
