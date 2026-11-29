@@ -4,7 +4,7 @@ The human account of the workflow as planned: the stages, their checkpoints and 
 
 ## Status
 
-The workspace is pre-launch until its last slice (S10) merges and the live measure 1 check (G4) passes, as [the plan](work/0001-oss-template/plan.md) sets out. Until then `main` may hold an incomplete foundation, and a repository produced from it is not yet the finished product. Today setup and stages 01 and 02 run; each later stage lands with the slice that builds it.
+The workspace is pre-launch until its last slice (C) merges and its live run passes, as [the plan](work/0001-oss-template/plan.md) sets out. Until then `main` may hold an incomplete foundation, and a repository produced from it is not yet the finished product. Today setup and stages 01 and 02 run; each later stage lands with the slice that builds it.
 
 ## Stages
 
@@ -14,8 +14,8 @@ A run creates one repository. It goes through four stages in order, each a folde
 |---|---|---|---|
 | 01-ask | the agent drafts the answers; `bin/ask` writes them | the operator confirms the answers, and approves removing the target before a redo | S2 |
 | 02-render | `bin/render` writes the produced files into the target | only before removing a target: a render's, to replace it, or one a killed render left | S2 |
-| 03-verify | `bin/verify` runs the produced repository's checks, then makes its first commit | only before a target is removed | S3 |
-| 04-publish | `bin/publish` creates the repository on GitHub and pushes it | a listed decider approves the plan line; the operator decides whether to abandon an attempted run | S4 |
+| 03-verify | `bin/verify` runs the produced repository's checks, then makes its first commit | only before a target is removed | B |
+| 04-publish | `bin/publish` creates the repository on GitHub and pushes it | a listed decider approves the plan line | C |
 
 In a stage, an agent loads its `CONTEXT.md` and only the files its `## Inputs` table names. Scripts do every write. The agent drafts, presents each checkpoint and explains failures; the operator and the deciders make the calls. A checkpoint's call itself is not enforced: a script cannot tell who made it, or whether the operator said yes. The scripts of the built stages hold each route a checkpoint gates, as each stage's section below says; a stage not yet built holds none.
 
@@ -47,8 +47,8 @@ The write is one transaction. `bin/render` makes `TARGET_ROOT`, and any director
 
 ## Replacing a render
 
-A rendered run renders again only with `bin/render NAME --replace`, after the workspace's `HEAD` moves or at the operator's ask. When the target is present, the operator first says yes to "remove <that target>", in those words, and only then does the agent add `--remove "<that target>"`: `bin/render` removes it through the shared discard, as a redo does, clears the run's 03 outputs, so the next verify is a first run, and removes the old `render.md`, in that order, all before it writes: a failure among those removals leaves `render.md`, naming the removed target, which asks for `--replace` again, and a failure after them leaves the run unrendered. A target with no `render.md`, which a killed render leaves, is removed the same way. Whether the operator said yes is not enforced. A published or attempted run is not to be replaced; until S4 builds publishing, that is not enforced.
+A rendered run renders again only with `bin/render NAME --replace`, after the workspace's `HEAD` moves or at the operator's ask. When the target is present, the operator first says yes to "remove <that target>", in those words, and only then does the agent add `--remove "<that target>"`: `bin/render` removes it through the shared discard, as a redo does, clears the run's 03 outputs, so the next verify is a first run, and removes the old `render.md`, in that order, all before it writes: a failure among those removals leaves `render.md`, naming the removed target, which asks for `--replace` again, and a failure after them leaves the run unrendered. A target with no `render.md`, which a killed render leaves, is removed the same way. Whether the operator said yes is not enforced. A published or attempted run is not to be replaced; that is not enforced.
 
 ## The target
 
-A run renders into `<TARGET_ROOT>/<NAME>`, outside the workspace, and the target is never edited by hand; this is not enforced until `bin/verify` lands in S3.
+A run renders into `<TARGET_ROOT>/<NAME>`, outside the workspace, and the target is never edited by hand; this is not enforced until `bin/verify` lands in slice B.
