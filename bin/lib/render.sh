@@ -2,7 +2,7 @@
 # Render's library (AC9-AC12; decisions 53, 60, 78, 159, 166, 192, 211, 215,
 # 217, 219): the foundation rendered from a commit, the walk, the
 # fingerprint.
-# bin/render runs it; verify will.
+# bin/render and bin/verify run it.
 #
 #   render_tree COMMIT SCHEMA ANSWERS OUT
 #       render `foundation/` as COMMIT holds it, read through the tree
@@ -37,9 +37,10 @@
 #       any kind, at the top level or nested, a name holding a newline, and a directory
 #       that is not the parent of a listed path are refused. One line out
 #       per refusal; exit 0 or 1.
-#   render_fingerprint TARGET LIST
-#       TARGET's git tree id, its fingerprint, built in a private GIT_DIR
-#       made with `git init --template= --object-format=sha1`, with a fresh
+#   render_fingerprint TARGET LIST [REPO]
+#       TARGET's git tree id, its fingerprint, built in REPO, an existing
+#       repository, when given, else in a private GIT_DIR made with `git
+#       init --template= --object-format=sha1`, with a fresh
 #       index from LIST alone, never in TARGET: `git add` must exit 0 and
 #       the index (`ls-files -z`) must hold exactly LIST. Prints the id;
 #       exit 0, or 1 with the reason out.
@@ -515,12 +516,13 @@ render__entries() (
 )
 
 render_fingerprint() {
-  local target=$1 list=$2 g st tree
+  local target=$1 list=$2 g st tree repo
   g=$(mktemp -d "${TMPDIR:-/tmp}/render.XXXXXX") || {
     printf 'cannot make a temporary directory to fingerprint the target\n'
     return 1
   }
-  if ! git init -q --bare --template= --object-format=sha1 "$g/repo" >/dev/null 2>&1; then
+  repo=${3:-$g/repo}
+  if [ -z "${3:-}" ] && ! git init -q --bare --template= --object-format=sha1 "$repo" >/dev/null 2>&1; then
     rm -rf "$g"
     printf 'cannot make a private repository to fingerprint the target\n'
     return 1
@@ -530,7 +532,7 @@ render_fingerprint() {
     printf 'cannot list the paths to fingerprint\n'
     return 1
   fi
-  GIT_DIR=$g/repo GIT_WORK_TREE=$target GIT_INDEX_FILE=$g/index \
+  GIT_DIR=$repo GIT_WORK_TREE=$target GIT_INDEX_FILE=$g/index \
     git --literal-pathspecs add --pathspec-from-file="$g/paths" --pathspec-file-nul >"$g/out" 2>&1
   st=$?
   if [ "$st" != 0 ]; then
@@ -539,7 +541,7 @@ render_fingerprint() {
     rm -rf "$g"
     return 1
   fi
-  if ! GIT_DIR=$g/repo GIT_INDEX_FILE=$g/index git ls-files -z >"$g/index.list"; then
+  if ! GIT_DIR=$repo GIT_INDEX_FILE=$g/index git ls-files -z >"$g/index.list"; then
     printf 'cannot list the index git built from the target\n'
     rm -rf "$g"
     return 1
@@ -558,7 +560,7 @@ render_fingerprint() {
       return 1
       ;;
   esac
-  if ! tree=$(GIT_DIR=$g/repo GIT_INDEX_FILE=$g/index git write-tree); then
+  if ! tree=$(GIT_DIR=$repo GIT_INDEX_FILE=$g/index git write-tree); then
     printf 'git write-tree failed while fingerprinting the target\n'
     rm -rf "$g"
     return 1
