@@ -91,3 +91,30 @@ jobs:
             esac
           done
           echo "both runners fail a failing suite"
+
+  m1:
+    # Measure 1's local half (AC29): a fixture answers file per leg, run
+    # through bin/ask and bin/render from a worktree at the head SHA.
+    name: m1 (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            fixture: tests/answers/public.env
+          - os: macos-latest
+            fixture: tests/answers/private.env
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: tests/m1.sh
+        env:
+          FIXTURE: ${{ matrix.fixture }}
+        run: |
+          [ "$RUNNER_OS" != macOS ] || export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+          tests/m1.sh "$FIXTURE"

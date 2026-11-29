@@ -1,0 +1,26 @@
+# {{NAME}}
+
+{{DESCRIPTION}}
+
+This file is for agents; [README.md](README.md) is the overview for people. `bin/check agents` keeps it within 80 lines.
+
+## Commands
+
+- `bin/check` runs the repository's checks; `bin/check --list` lists them.
+- `tests/run-all.sh` runs the suites.
+
+## Before any edit
+
+Pick the lowest rung that fits the change, from a pull request alone up to a work folder; not enforced ([CONTRIBUTING.md](CONTRIBUTING.md#which-change-needs-what)).
+
+## Before implementation
+
+Write the failing test first and see it fail for the reason you expect; not enforced ([CONTRIBUTING.md](CONTRIBUTING.md#tests)).
+
+## Before push
+
+Run `bin/check` and `tests/run-all.sh`. Commits and pull requests carry no tool credit; not enforced ([CONTRIBUTING.md](CONTRIBUTING.md#commits)).
+
+## Reserved decisions
+
+Do not take a reserved decision: accepting a document, approving a pull request, or changing the deciders. A listed decider makes them; not enforced ([GOVERNANCE.md](GOVERNANCE.md#reserved-decisions)).
