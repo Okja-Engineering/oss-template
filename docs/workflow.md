@@ -4,7 +4,7 @@ The human account of the workflow as planned: the stages, their checkpoints and 
 
 ## Status
 
-The workspace is pre-launch until its last slice (C) merges and its live run passes, as [the plan](work/0001-oss-template/plan.md) sets out. Until then `main` may hold an incomplete foundation, and a repository produced from it is not yet the finished product. Today setup and stages 01 and 02 run; each later stage lands with the slice that builds it.
+The workspace is pre-launch until its last slice (C) merges and its live run passes, as [the plan](work/0001-oss-template/plan.md) sets out. Until then `main` may hold an incomplete foundation, and a repository produced from it is not yet the finished product. Today setup and stages 01 to 03 run; stage 04 lands with the slice that builds it.
 
 ## Stages
 
@@ -53,6 +53,27 @@ The write is one transaction. `bin/render` makes `TARGET_ROOT`, and any director
 
 A rendered run renders again only with `bin/render NAME --replace`, after the workspace's `HEAD` moves or at the operator's ask. When the target is present, the operator first says yes to "remove <that target>", in those words, and only then does the agent add `--remove "<that target>"`: `bin/render` removes it through the shared discard, as a redo does, clears the run's 03 outputs, so the next verify is a first run, and removes the old `render.md`, in that order, all before it writes: a failure among those removals leaves `render.md`, naming the removed target, which asks for `--replace` again, and a failure after them leaves the run unrendered. A target with no `render.md`, which a killed render leaves, is removed the same way. Whether the operator said yes is not enforced. A published or attempted run is not to be replaced; that is not enforced.
 
+## 03-verify: the first commit
+
+`bin/verify NAME` judges a rendered run's target and makes the produced repository's first commit. Under the hermetic git of `bin/lib/git.sh`, it walks the target `render.md` names against `render.md`'s file list, with no git, and builds its fingerprint in a private repository, as `bin/render` does, refusing a target unlike its render, an entry named `.git` in it included, before any produced code runs. It then copies the target into a fresh `judge/`, gives `judge/` its own `.git` holding the file list in its index, and runs the produced repository's own `bin/check --staged` and `tests/run-all.sh` there, so produced code runs in `judge/` alone, not in the target or the workspace.
+
+A first run, one whose `verify.md` records no SHA, whose check and suites both pass makes `repo.git` afresh: a bare repository whose `receive.hideRefs` is `refs/verify`, so a push to it can neither move nor delete that ref. `bin/verify` fingerprints the target into it again, refusing a target that changed while it ran, commits that tree with the message `Initial commit`, authored and committed as the run's `COMMIT_IDENTITY`, checks the commit's identity and tree, and only then points `refs/verify/root` at it. A rerun after a pass judges the target and runs the produced checks again, and commits nothing. Each run appends its result to `stages/03-verify/output/NAME/verify.md`: a pass with its SHA and tree, or a failure, each with the commands' exit codes and output. `judge/`, and on a first run `repo.git`, left by an earlier run are removed first through the removal helper of `bin/lib/discard.sh`.
+
+`COMMIT_IDENTITY` is a setup field of the form `Name <address>`, its address at `users.noreply.github.com` or ending `.invalid`, with the default `OWNER <OWNER@users.noreply.github.com>`; `bin/ask` and `bin/verify` refuse any other form.
+
+On a pass, `bin/verify` prints the clone command, `mkdir <dir> && git init --template= --object-format=sha1 -b main <dir> && …  && git -C <dir> checkout -B main <SHA>`, for `<dir>` a new path the operator chooses outside the target. The operator runs it, then `bin/setup` in `<dir>`, for a working repository. Its `mkdir` fails on an existing entry, so it writes only the directory it makes; it makes no remote, so nothing done in the clone writes `repo.git`, which stays verify's record; and it checks out the recorded SHA on `main`.
+
+### When verify fails
+
+`bin/verify` stops at its first failure, and the agent explains it and routes it:
+
+- A target unlike its render, a file in it edited, added or removed, or a `.git` in it: the operator first says yes to "remove <that target>", in those words, and only then does the agent run `bin/render NAME --replace --remove "<that target>"`, then `bin/verify` again; without the yes the target is left alone. Whether the operator said yes is not enforced.
+- A produced check or suite failing, which `verify.md` records with its output: the fix goes in the workspace's foundation, merged by its own pull request like any other change; then stage 02 renders afresh with `--replace --remove`, as above, and `bin/verify` runs again. Editing the target by hand instead is what `bin/verify` refuses, as a target unlike its render.
+- An answer `bin/verify` refuses, a `COMMIT_IDENTITY` missing or of another form: stage 01's `bin/ask run NAME --redo`, then confirm and render again.
+- A git older than 2.36: install a newer one, then run `bin/verify` again.
+- "target changed while verify ran": run `bin/verify` again, which judges the target against its render as usual.
+- A `judge/` or `repo.git` `bin/verify` cannot remove, which it names: the operator removes it, then runs `bin/verify` again.
+
 ## The target
 
-A run renders into `<TARGET_ROOT>/<NAME>`, outside the workspace, and the target is never edited by hand; this is not enforced until `bin/verify` lands in slice B. The target holds the produced repository's documents: `README.md`, `LICENSE`, `CONTRIBUTING.md`, `GOVERNANCE.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md`, `AGENTS.md` and `CLAUDE.md`, and the ADR and RFC process in `docs/adr/`, `docs/rfcs/` and `docs/templates/`, beside its scripts and suites; `tests/m1.sh` renders the fixtures in `tests/answers/`, one public and one private, and checks the documents are there.
+A run renders into `<TARGET_ROOT>/<NAME>`, outside the workspace, and the target is never edited by hand: `bin/verify` refuses a target unlike its render. The target holds the produced repository's documents: `README.md`, `LICENSE`, `CONTRIBUTING.md`, `GOVERNANCE.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md`, `AGENTS.md` and `CLAUDE.md`, and the ADR and RFC process in `docs/adr/`, `docs/rfcs/` and `docs/templates/`, beside its scripts and suites; `tests/m1.sh` renders the fixtures in `tests/answers/`, one public and one private, checks the documents are there, then verifies each, runs the clone command `bin/verify` prints and `bin/setup` in the clone, and runs the clone's `bin/check` and `tests/run-all.sh`.
