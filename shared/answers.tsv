@@ -1,4 +1,8 @@
 field	scope	type	render	selects	pattern	default	question
-NAME	run	name	no	-	-	-	What is the repository called?
+NAME	run	name	yes	-	-	-	What is the repository called?
 OWNER	setup	owner	no	-	-	Okja-Engineering	Which GitHub account or organization will own the repositories?
 TARGET_ROOT	setup	path	no	-	-	~/Development/{{OWNER}}	Which directory, outside the workspace, holds the targets?
+DESCRIPTION	run	description	yes	-	-	-	In one line, what is the repository?
+VISIBILITY	run	select	no	-	public|private	-	Is the repository public or private on GitHub?
+LICENSE	run	select	yes	LICENSE	apache-2.0|none	-	Which licence: apache-2.0, or none for all rights reserved?
+COPYRIGHT_HOLDER	setup	text	yes	-	-	{{OWNER}}	Who holds the copyright in a repository with no licence?

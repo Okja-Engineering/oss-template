@@ -22,8 +22,9 @@ refused() { # DESCRIPTION NEEDLE
   assert_status 1 "$ST" "refused: $1"
   assert_contains "$OUT" "$2" "  and the refusal says: $2"
 }
-# valid: the workspace's schema, its setup file and questionnaire as
-# bin/ask writes them, committed.
+# valid: a fixture schema whose setup fields each have a default, its setup
+# file and questionnaire as bin/ask writes them, committed. The schema is the
+# suite's own, so a field the workspace's schema gains moves no case here.
 valid() {
   n=$((n + 1))
   R="$SCRATCH/ws$n"
@@ -31,7 +32,13 @@ valid() {
   ws_real_check "$R" setup
   cp -p "$WS_ROOT/bin/ask" "$R/bin/ask"
   mkdir -p "$R/shared"
-  cp -p "$WS_ROOT/shared/answers.tsv" "$R/shared/answers.tsv"
+  # shellcheck disable=SC2088 # a literal ~, as the schema holds it
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    field scope type render selects pattern default question \
+    NAME run name no - - - 'What is the repository called?' \
+    OWNER setup owner no - - Okja-Engineering 'Which GitHub account or organization will own the repositories?' \
+    TARGET_ROOT setup path no - - '~/Development/{{OWNER}}' 'Which directory, outside the workspace, holds the targets?' \
+    >"$R/shared/answers.tsv"
   (cd "$R" && bin/ask setup >/dev/null && bin/ask questionnaire >/dev/null) || return 1
   fixture_commit "$R" "test: setup as bin/ask writes it"
 }

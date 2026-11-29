@@ -4,3 +4,4 @@
 
 1. Which GitHub account or organization will own the repositories? (`OWNER`, owner; default `Okja-Engineering`)
 2. Which directory, outside the workspace, holds the targets? (`TARGET_ROOT`, path; default `~/Development/{{OWNER}}`)
+3. Who holds the copyright in a repository with no licence? (`COPYRIGHT_HOLDER`, text; default `{{OWNER}}`)
