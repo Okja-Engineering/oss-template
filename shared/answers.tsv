@@ -8,4 +8,5 @@ LICENSE	run	select	yes	LICENSE	apache-2.0|none	-	Which licence: apache-2.0, or n
 COPYRIGHT_HOLDER	setup	text	yes	-	-	{{OWNER}}	Who holds the copyright in a repository with no licence?
 DECIDERS	setup	list	yes	-	-	-	Who are a repository's deciders, by name, separated by commas?
 COC_CONTACT	setup	email-or-url	yes	-	-	not yet set	Where do code of conduct reports go: an https:// URL or an email address?
+WORKSPACE_URL	setup	url	no	-	-	https://github.com/Okja-Engineering/repo-scaffolder	Where is this workspace on GitHub, as https://github.com/OWNER/REPOSITORY?
 COMMIT_IDENTITY	setup	identity	no	-	-	{{OWNER}} <{{OWNER}}@users.noreply.github.com>	Who makes each repository's first commit, as Name <address>, the address at users.noreply.github.com or ending .invalid?
