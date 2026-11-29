@@ -38,7 +38,7 @@ row() { # the cells, joined by tabs
   row LICENSE run select yes LICENSE 'apache-2.0|none' apache-2.0 'Which licence?'
   row TEAM setup login-or-team yes - - '@{{OWNER}}/maintainers' 'Which team owns the code?'
   row CONTACT setup email-or-url yes - - 'not yet set, so launch waits on it' 'Where are conduct reports sent?'
-  row HOME_URL setup url yes - - 'https://github.com/Okja-Engineering/oss-template' 'Where is the workspace?'
+  row HOME_URL setup url yes - - 'https://github.com/Okja-Engineering/repo-scaffolder' 'Where is the workspace?'
 } >"$S"
 
 ok() { # FIELD VALUE: the validator accepts VALUE for FIELD
@@ -178,8 +178,8 @@ ok CONTACT 'https://example.com/conduct'
 ok CONTACT 'not yet set, so launch waits on it'
 no CONTACT 'http://example.com/conduct' "CONTACT"
 no CONTACT 'nobody' "CONTACT"
-ok HOME_URL 'https://github.com/Okja-Engineering/oss-template'
-no HOME_URL 'https://gitlab.com/okja/oss-template' "HOME_URL"
+ok HOME_URL 'https://github.com/Okja-Engineering/repo-scaffolder'
+no HOME_URL 'https://gitlab.com/okja/repo-scaffolder' "HOME_URL"
 no HOME_URL 'https://github.com/okja' "HOME_URL"
 ok HOME_URL "https://github.com/$(rep 39 a)/x"
 no HOME_URL "https://github.com/$(rep 40 a)/x" "39"
@@ -357,7 +357,7 @@ assert_eq "answers.env" "$(ls "$SCRATCH/cwd")" "\$(touch x) and backticks in a v
 SETUP="$SCRATCH/setup.env"
 good_setup() {
   printf '%s\n' 'CONTACT=not yet set, so launch waits on it' \
-    'HOME_URL=https://github.com/Okja-Engineering/oss-template' 'OWNER=Okja-Engineering' \
+    'HOME_URL=https://github.com/Okja-Engineering/repo-scaffolder' 'OWNER=Okja-Engineering' \
     'PEOPLE=A Person' 'TARGET_ROOT=~/Development/Okja-Engineering' 'TEAM=@Okja-Engineering/maintainers' >"$SETUP"
 }
 vrefused() { # DESCRIPTION NEEDLE
