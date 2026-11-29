@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # bin/lib/answers.sh, the one parser and validator of the field schema and
 # of answers files (AC6, AC7): on a fixture schema holding a field of each
-# type but `identity`, which lands at 3.1 (decision 145).
+# type, `identity` on a schema of its own.
 # shellcheck disable=SC2016,SC2088 # values hold a literal ~, $ and backticks
 set -u
 set -o pipefail
@@ -92,8 +92,6 @@ bad_schema() {
 bad_schema "a header other than the eight columns" "header"
 { head -n 1 "$S"; row X run bogus no - - - 'X?'; } >"$BAD"
 bad_schema "an unknown type" "bogus"
-{ head -n 1 "$S"; row X run identity no - - - 'X?'; } >"$BAD"
-bad_schema "identity, before it lands at 3.1" "identity, which lands with verify at 3.1"
 { head -n 1 "$S"; row X elsewhere text no - - - 'X?'; } >"$BAD"
 bad_schema "an unknown scope" "elsewhere"
 { head -n 1 "$S"; row X run select no - - - 'X?'; } >"$BAD"
@@ -193,6 +191,16 @@ ok PEOPLE 'A Person, B Person'
 ok PEOPLE 'A Person'
 no PEOPLE 'A Person,, B Person' "empty item"
 no PEOPLE 'A Person, ' "empty item"
+
+# identity, by one pattern (decision 234), on a schema of its own so the
+# fixture's field lists stay as they are.
+{ head -n 1 "$S"; row IDENT setup identity no - - - 'Who makes the first commit?'; } >"$SCRATCH/identity.tsv"
+S_ALL=$S S="$SCRATCH/identity.tsv"
+ok IDENT 'Okja Engineering <okja@users.noreply.github.com>'
+ok IDENT 'A Person <person@example.invalid>'
+no IDENT 'okja@users.noreply.github.com' "Name <address>"
+no IDENT 'A Person <person@example.org>' "users.noreply.github.com"
+S=$S_ALL
 
 # TARGET_ROOT (decisions 215, 217, 219).
 ok TARGET_ROOT /srv/targets
