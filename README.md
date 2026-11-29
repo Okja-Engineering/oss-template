@@ -1,6 +1,6 @@
-# oss-template
+# repo-scaffolder
 
-A workspace an agent will run to create a new Okja repository: you will answer a short questionnaire, the agent will work through four stages, and you will decide at each checkpoint. Every repository it produces, private or public, is to start from the same self-checking foundation.
+Starts a new repository from a short interview. Answer a few questions about the project (its name, owners, and whether it's open source, will be later, or won't be), and an agent renders its README, license, contributing guide, governance, and ADR and RFC process to fit.
 
 ## Status
 
