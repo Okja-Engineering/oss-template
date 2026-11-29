@@ -1,10 +1,10 @@
 # Workflow
 
-The human account of the workflow as planned: the stages, their checkpoints and the target. The rules for approval, publishing and redoing a run are added here with the slices that build them. The agent files link here for each workflow rule they state; the design is in [the spec](work/0001-oss-template/spec.md).
+The human account of the workflow as planned: the stages, their checkpoints and the target. The agent files link here for each workflow rule they state; the design is in [the spec](work/0001-oss-template/spec.md).
 
 ## Status
 
-The workspace is pre-launch until its last slice (C) merges and its live run passes, as [the plan](work/0001-oss-template/plan.md) sets out. Until then `main` may hold an incomplete foundation, and a repository produced from it is not yet the finished product. Today setup and stages 01 to 03 run; stage 04 lands with the slice that builds it.
+The workspace is pre-launch until its last slice (C) merges and its live run passes, as [the plan](work/0001-oss-template/plan.md) sets out. Until then `main` may hold an incomplete foundation, and a repository produced from it is not yet the finished product. Today setup and all four stages run; stage 04 has run only against a stub `gh` in its suite, and its live run against GitHub waits for the decider's go-ahead.
 
 ## Stages
 
@@ -27,7 +27,7 @@ The operator's defaults, the setup fields of `shared/answers.tsv`, live in `setu
 
 `bin/ask run NAME FIELD=value…` writes the run's answers file, `stages/01-ask/output/NAME/answers.env`: every setup field from `setup/answers.env` or overridden, the run fields given or their defaults, and `TARGET`, which is exactly `TARGET_ROOT` with its `~` expanded, then `/NAME`; one `FIELD=value` a line, sorted, with LF endings. A setup field given after `--setup-override` replaces its setup value for this run only, recorded in the run's `setup.override.env`, and `setup/answers.env` stays as it was; each setup field neither overridden nor recorded in `setup/given.env` is worked out again from its default, as `bin/ask setup` does, so an override of `OWNER` moves a default made from it. The run fields given are recorded in the run's `given.env`. Both are written in the step that writes `answers.env`, and neither exists when it would be empty.
 
-`bin/ask run` refuses, writing nothing: an argument that is not `FIELD=value`, a field given twice, `NAME` given as `NAME=value`; an unknown field; a value its type or pattern refuses, or one that is not one line of valid UTF-8, holding a control character, C0, DEL or C1, U+2028, U+2029 or `{{`; a rule word or an email address in free text; a missing field; a setup field given outside `--setup-override`; an answers, `given.env` or `setup.override.env` file holding a NUL byte, and a `given.env` or `setup.override.env` holding a line that is not `FIELD=value` or a field twice; a `setup/answers.env` other than what `bin/ask setup` writes from `setup/given.env`, a missing `setup/given.env` included, in `bin/check setup`'s words and with its route; an existing run without `--redo`, and `--redo` with no run, or of a run whose answers file holds no `TARGET`; a kept answer or override the schema now refuses; a file it writes, renames over or removes that is a directory or a symbolic link, or an entry in the way of its temporary file; git older than 2.36; and a present target that no `--remove` names.
+`bin/ask run` refuses, writing nothing: an argument that is not `FIELD=value`, a field given twice, `NAME` given as `NAME=value`; an unknown field; a value its type or pattern refuses, or one that is not one line of valid UTF-8, holding a control character, C0, DEL or C1, U+2028, U+2029 or `{{`; a rule word, an email address or a token shape from `bin/lib/secrets.sh` in free text; a missing field; a setup field given outside `--setup-override`; an answers, `given.env` or `setup.override.env` file holding a NUL byte, and a `given.env` or `setup.override.env` holding a line that is not `FIELD=value` or a field twice; a `setup/answers.env` other than what `bin/ask setup` writes from `setup/given.env`, a missing `setup/given.env` included, in `bin/check setup`'s words and with its route; an existing run without `--redo`, and `--redo` with no run, or of a run whose answers file holds no `TARGET`; a kept answer or override the schema now refuses; a file it writes, renames over or removes that is a directory or a symbolic link, or an entry in the way of its temporary file; git older than 2.36; and a present target that no `--remove` names.
 
 The operator confirms the answers at stage 01's checkpoint, and `bin/ask confirm NAME --by "<operator>"` records who, when and the answers file's blob id in the run's `confirmed.md`. It refuses a `TARGET` that is no longer `TARGET_ROOT`, `~` expanded under the current `HOME`, then `/NAME`, as one edited by hand or written under another `HOME`, and `bin/render` refuses it too; the answers change with `bin/ask run NAME --redo`. Who confirmed, and whether the operator saw the answers first, is not enforced.
 
@@ -73,6 +73,19 @@ On a pass, `bin/verify` prints the clone command, `mkdir <dir> && git init --tem
 - A git older than 2.36: install a newer one, then run `bin/verify` again.
 - "target changed while verify ran": run `bin/verify` again, which judges the target against its render as usual.
 - A `judge/` or `repo.git` `bin/verify` cannot remove, which it names: the operator removes it, then runs `bin/verify` again.
+
+## 04-publish: the repository on GitHub
+
+`bin/publish NAME --plan` prints one line naming every outward step: `create OWNER/NAME as VISIBILITY with its description; turn rebase merging off; turn private vulnerability reporting on; push SHA to main; open the first issue`, without the vulnerability reporting step for a private repository, `SHA` being the one `verify.md` records. A listed decider approves that line at stage 04's checkpoint, and `bin/publish NAME --apply "LINE" --approver "NAME" [--basis TEXT]` runs the steps. Before anything else, both refuse a missing `gh`, with "install gh, then run the command again"; then a `publish.md` the run already has; a run `verify.md` records no pass for; a render from a commit other than the workspace's `HEAD`; and a `HEAD` not on `origin/main` as last fetched. `--apply` also refuses a line other than the current plan, an approver not listed in [GOVERNANCE.md § Deciders](../GOVERNANCE.md#deciders) at `HEAD`, and a basis of more than one line or holding `{{`. Whether the approver made the call is not enforced.
+
+`bin/publish --apply` writes `stages/04-publish/output/NAME/publish.md` first, with the line, the approver, the basis, the time and the SHA, then an intent line before each step and a done line after it. It creates the repository with `gh`, turns rebase merging off and, when public, private vulnerability reporting on, then pushes the SHA from verify's `repo.git` to `main` at the URL `gh repo view` gives, which it records, with `gh auth git-credential` as the credential helper on that push alone, never forced. Last, it opens the first issue, `Produced by WORKSPACE_URL at <workspace SHA>`, listing the render fields and the fingerprint. `WORKSPACE_URL` is a setup field, this workspace's GitHub URL.
+
+A free-text answer, a `text`, `description` or `list` value, holding a common token shape, a GitHub, AWS or Slack token or a private key's header, is refused by `bin/ask` and `bin/check setup`, through the patterns in `bin/lib/secrets.sh`, so none reaches a published repository.
+
+### When publish fails
+
+- A refusal before any step publishes nothing: the agent explains it and routes it to the stage that fixes it, stage 03 for no pass, stage 02's `bin/render NAME --replace` for a render not at `HEAD`, a merge and `git fetch` for a `HEAD` not on `origin/main`, or `gh` installed.
+- A step that fails stops the run, with `publish.md` holding its intent line and no done line. There is no resume: the operator finishes, by hand, each step `publish.md` has no done line for, and a second `bin/publish --apply` refuses the existing `publish.md`.
 
 ## The target
 
