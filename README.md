@@ -1,6 +1,6 @@
 # repo-scaffolder
 
-Starts a new repository from a short interview. Answer a few questions about the project (its name, owners, and whether it's open source, will be later, or won't be), and an agent renders its README, license, contributing guide, governance, and ADR and RFC process to fit.
+Starts a new repository from a short interview. Answer a few questions about the project (its name, owners, and whether it's open source, will be later, or won't be), and an agent renders its README, license, contributing guide, governance, and ADR and RFC process to fit. Scripts do every write, the result is checked and committed, and it's published to GitHub only after you approve.
 
 ## Status
 
