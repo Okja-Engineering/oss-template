@@ -13,7 +13,9 @@
 # of `-` is empty.
 #
 # Types (AC6): name, text, description, list, select, owner, login-or-team,
-# email-or-url, url, path. `identity` lands with verify (decision 145).
+# email-or-url, url, identity, path. An `identity` is `Name <address>`, the
+# address at users.noreply.github.com or ending .invalid, by one pattern
+# (decision 234).
 # Every value is one line of valid UTF-8 (decision 229): not empty, no
 # control character, C0, DEL or C1 (a newline, a carriage return or a tab
 # among them), no U+2028 or U+2029, and no `{{`; an answers file holds no
@@ -155,7 +157,7 @@
 # exports LC_ALL=C.
 
 ANSWERS_HEADER='field	scope	type	render	selects	pattern	default	question'
-ANSWERS_TYPES='name text description list select owner login-or-team email-or-url url path'
+ANSWERS_TYPES='name text description list select owner login-or-team email-or-url url identity path'
 ANSWERS_OWNER='[A-Za-z0-9](-?[A-Za-z0-9])*'
 ANSWERS_EMAIL='[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'
 # Valid UTF-8 holding no C0 control, DEL or C1 control, byte by byte under
@@ -183,10 +185,7 @@ answers_schema_check() {
     $1 in seen { bad("the field " $1 " is listed twice") }
     { seen[$1] = 1 }
     $2 != "setup" && $2 != "run" { bad($1 ": an unknown scope " $2 ", not setup or run") }
-    index(ENVIRON["T"], " " $3 " ") == 0 {
-      if ($3 == "identity") bad($1 ": the type identity, which lands with verify at 3.1")
-      else bad($1 ": an unknown type " $3)
-    }
+    index(ENVIRON["T"], " " $3 " ") == 0 { bad($1 ": an unknown type " $3) }
     $4 != "yes" && $4 != "no" { bad($1 ": a render column of " $4 ", not yes or no") }
     $3 == "select" && ($6 == "-" || $6 == "") { bad($1 ": a select with no values in its pattern column") }
     $1 == "TARGET" { bad("the field TARGET, which is a run file'"'"'s own line, not a field") }
@@ -325,6 +324,11 @@ answers_check() {
       case "$rest" in
         . | ..) answers__no "$field" "a repository is not named . or .."; return ;;
       esac
+      ;;
+    identity)
+      answers__want "$field" "$v" '[^<>]+ <[^<>]+@[^<>]+>' "the value is not Name <address>" || return
+      answers__want "$field" "$v" '.* <([^<>]+@users\.noreply\.github\.com|[^<>]+\.invalid)>' \
+        "the address is not at users.noreply.github.com and does not end .invalid" || return
       ;;
     path)
       # shellcheck disable=SC2088 # a literal ~, as the value holds it
