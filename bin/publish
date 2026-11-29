@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+# Stage 04's script (AC16 and AC17 in part, as plan.md § C cuts them down):
+# it publishes a verified run to GitHub, pushing the SHA verify recorded.
+#
+# usage: bin/publish NAME --plan
+#        bin/publish NAME --apply "LINE" --approver NAME [--basis TEXT]
+#
+# Both refuse a missing gh first, then, under hermetic git (bin/lib/git.sh):
+# an existing publish.md, since there is no resume; a run verify.md records
+# no pass for; a render from a commit other than HEAD; and a HEAD not on
+# origin/main as last fetched. --plan then prints the one line naming every
+# outward step, built from the run's answers, render.md and verify.md:
+# create OWNER/NAME as VISIBILITY with its description; turn rebase merging
+# off; on a public repository, turn private vulnerability reporting on; push
+# SHA to main; open the first issue. --apply runs those steps only when LINE
+# is that line, the approver is listed in GOVERNANCE.md § Deciders at HEAD
+# and the basis, `-` when not given, is one line without `{{`. It writes
+# stages/04-publish/output/NAME/publish.md first, with the line, the
+# approver, the basis, the time and the SHA, then an intent line before each
+# step and a done line after it, and the repository's URL from gh repo view.
+# The push sends the SHA from verify's repo.git, with gh's credential helper
+# set on the push alone, never forced. The first issue, `Produced by
+# WORKSPACE_URL at HEAD`, lists the render fields and the fingerprint.
+# Exit 0 when done, 1 on a refusal or a failed step, 2 on a usage error.
+set -u
+set -o pipefail
+export LC_ALL=C
+here=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
+ws=$(CDPATH='' cd -- "$here/.." && pwd)
+# shellcheck source-path=SCRIPTDIR source=../foundation/bin/lib/tree.sh
+. "$here/../foundation/bin/lib/tree.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/answers.sh
+. "$here/lib/answers.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/git.sh
+. "$here/lib/git.sh"
+
+usage() {
+  printf 'bin/publish: %s\n' "$1" >&2
+  printf '%s\n' 'usage: bin/publish NAME --plan' \
+    '       bin/publish NAME --apply "LINE" --approver NAME [--basis TEXT]' >&2
+  exit 2
+}
+refuse() {
+  printf 'bin/publish: %s\n' "$@" >&2
+  exit 1
+}
+[ "$#" -ge 2 ] || usage "NAME and --plan or --apply are required"
+name=$1 mode=$2 line="" approver="" basis=-
+shift 2
+case "$mode" in
+  --plan) [ "$#" = 0 ] || usage "--plan takes nothing more" ;;
+  --apply)
+    [ "$#" -ge 1 ] || usage "--apply takes the line --plan prints"
+    line=$1
+    shift
+    while [ "$#" -ge 2 ]; do
+      case "$1" in
+        --approver) approver=$2 ;;
+        --basis) basis=$2 ;;
+        *) usage "an unknown option $1" ;;
+      esac
+      shift 2
+    done
+    [ "$#" = 0 ] || usage "$1 takes a value"
+    [ -n "$approver" ] || usage "--apply needs --approver NAME"
+    ;;
+  *) usage "the second argument is --plan or --apply, not $mode" ;;
+esac
+command -v gh >/dev/null 2>&1 || refuse "gh is missing; install gh, then run the command again"
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/publish.XXXXXX") || refuse "cannot make a temporary directory"
+trap 'rm -rf -- "$work"' EXIT
+git_hermetic
+fault=$(git_version_ok) || refuse "$fault"
+cd "$ws" || refuse "cannot enter the workspace $ws"
+
+# The anchors, read as each is used: the run's records, then the workspace.
+fault=$(answers_check shared/answers.tsv NAME "$name") || refuse "$fault"
+publish_md=stages/04-publish/output/$name/publish.md
+[ ! -e "$publish_md" ] ||
+  refuse "$publish_md exists, so publish ran before; there is no resume: finish by hand each step it has no done line for"
+verify_md=stages/03-verify/output/$name/verify.md
+render_md=stages/02-render/output/$name/render.md
+sha=$(answers_record "$verify_md" sha 2>/dev/null) ||
+  refuse "$verify_md records no pass; run bin/verify $name at stage 03"
+{ rendered=$(answers_record "$render_md" workspace) && fp=$(answers_record "$render_md" fingerprint); } ||
+  refuse "cannot read the workspace SHA and fingerprint from $render_md"
+head=$(git rev-parse -q --verify 'HEAD^{commit}') || refuse "the workspace has no commit at HEAD"
+[ "$rendered" = "$head" ] ||
+  refuse "the run was rendered from $rendered, not HEAD $head; render it again with bin/render $name --replace at stage 02, then verify it at stage 03"
+git merge-base --is-ancestor HEAD refs/remotes/origin/main 2>/dev/null ||
+  refuse "HEAD $head is not on origin/main as last fetched; publish from a merged commit, after git fetch"
+answers=stages/01-ask/output/$name/answers.env
+answer() { # FIELD: its value in the run's answers file
+  answers_get "$answers" "$1" ||
+    refuse "$answers holds no $1; give the run its answers again with bin/ask run $name --redo at stage 01"
+}
+{ owner=$(answer OWNER) && visibility=$(answer VISIBILITY) && description=$(answer DESCRIPTION) &&
+  workspace_url=$(answer WORKSPACE_URL); } || exit 1
+repo=$owner/$name
+
+# The steps, in order, each with its clause of the line.
+steps=(create rebase)
+[ "$visibility" != public ] || steps+=(reporting)
+steps+=(push issue)
+clause() {
+  case "$1" in
+    create) printf 'create %s as %s with its description' "$repo" "$visibility" ;;
+    rebase) printf 'turn rebase merging off' ;;
+    reporting) printf 'turn private vulnerability reporting on' ;;
+    push) printf 'push %s to main' "$sha" ;;
+    issue) printf 'open the first issue' ;;
+  esac
+}
+plan=""
+for s in "${steps[@]}"; do
+  plan=${plan:+$plan; }$(clause "$s")
+done
+if [ "$mode" = --plan ]; then
+  printf '%s\n' "$plan"
+  exit 0
+fi
+
+[ "$line" = "$plan" ] ||
+  refuse "the line is not the plan; run bin/publish $name --plan and approve the line it prints, which is:" "$plan"
+tree_cat "commit:$head" GOVERNANCE.md >"$work/governance" || refuse "cannot read GOVERNANCE.md at HEAD"
+A=$approver awk '/^## / { on = ($0 == "## Deciders"); next } on && $0 == "- " ENVIRON["A"] { found = 1 }
+  END { exit !found }' "$work/governance" || refuse "$approver is not listed in GOVERNANCE.md § Deciders"
+case "$basis" in
+  *'
+'* | *'{{'*) refuse "the basis is one line without {{" ;;
+esac
+
+# The first issue's body: the render fields at HEAD, then the fingerprint.
+tree_cat "commit:$head" shared/answers.tsv >"$work/schema" || refuse "cannot read shared/answers.tsv at HEAD"
+title="Produced by $workspace_url at $head"
+body="$title."$'\n\n'"Render fields:"$'\n'
+for f in $(answers_fields "$work/schema"); do
+  [ "$(answers_col "$work/schema" "$f" render)" = yes ] || continue
+  v=$(answer "$f") || exit 1
+  body+=$'\n'"- $f: $v"
+done
+body+=$'\n\n'"Fingerprint: $fp"
+
+# record LINE...: appended to publish.md.
+record() { printf '%s\n' "$@" >>"$publish_md" || refuse "cannot write $publish_md"; }
+run_step() {
+  case "$1" in
+    create) gh repo create "$repo" "--$visibility" --description "$description" ;;
+    rebase) gh repo edit "$repo" --enable-rebase-merge=false ;;
+    reporting) gh api -X PUT "repos/$repo/private-vulnerability-reporting" --silent ;;
+    push)
+      url=$(gh repo view "$repo" --json url --jq .url) || return
+      record "url: $url"
+      git --git-dir="stages/03-verify/output/$name/repo.git" -c credential.helper= \
+        -c 'credential.helper=!gh auth git-credential' push -q "$url" "$sha:refs/heads/main"
+      ;;
+    issue) gh issue create --repo "$repo" --title "$title" --body "$body" ;;
+  esac
+}
+mkdir -p "${publish_md%/*}" || refuse "cannot make ${publish_md%/*}"
+record "# Publish of $name" '' "line: $line" "approver: $approver" "basis: $basis" \
+  "at: $(date -u +%Y-%m-%dT%H:%M:%SZ)" "sha: $sha" '' '## Steps' ''
+for s in "${steps[@]}"; do
+  record "intent: $(clause "$s")"
+  run_step "$s" >"$work/out" 2>&1 ||
+    refuse "$(clause "$s") failed:" "$(cat "$work/out")" \
+      "there is no resume: finish by hand each step $publish_md has no done line for"
+  record "done: $(clause "$s")"
+done
+printf 'bin/publish: published %s as %s at %s\n' "$name" "$repo" "$url"

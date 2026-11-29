@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# A stub gh for tests/test_publish.sh. Each call appends one line to GH_LOG:
+# its arguments, newlines as spaces, then the remote's main as it stands,
+# `[main: SHA]` or `[main: none]`, so the log shows when the push landed.
+# GH_REMOTE, a local bare repository, stands for the created repository:
+# `repo view --json url` prints its path, and `issue create` keeps its body
+# in GH_LOG.issue. Every other call succeeds and prints nothing.
+set -u
+set -o pipefail
+main=$(git --git-dir="$GH_REMOTE" rev-parse -q --verify refs/heads/main 2>/dev/null) || main=none
+printf '%s [main: %s]\n' "$(printf '%s' "$*" | tr '\n' ' ')" "$main" >>"$GH_LOG"
+case "$1 ${2:-}" in
+  'repo view') printf '%s\n' "$GH_REMOTE" ;;
+  'issue create')
+    while [ "$#" -gt 0 ]; do
+      [ "$1" != --body ] || printf '%s\n' "$2" >"$GH_LOG.issue"
+      shift
+    done
+    printf 'https://github.com/stub/stub/issues/1\n'
+    ;;
+esac
