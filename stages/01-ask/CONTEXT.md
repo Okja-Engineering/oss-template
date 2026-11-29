@@ -11,7 +11,7 @@ Draft a run's answers, have the operator confirm them, and record them with `bin
 ## Process
 
 1. Draft the run fields from the ask: `NAME`, the repository's name, and each other run field the schema lists, from its question and type. Leave a field with a default to it unless the ask says otherwise.
-2. Draft `VISIBILITY` and `LICENSE` from the project type, taken from the ask or asked of the operator: open source is `public` and `apache-2.0`; never open source is `private` and `none`; open source later is `private`, and its `LICENSE` is a decider's call, so draft none and stop here until a decider gives it. `LICENSE` has no default, so `bin/ask run` refuses a run without it ([docs/workflow.md](../../docs/workflow.md#project-types)).
+2. Draft `VISIBILITY` and `LICENSE` from the project type, taken from the ask or asked of the operator: open source is `public` and `apache-2.0`; never open source is `private` and `none`; open source later is `private`, and its licence is the workspace's decider's call, so draft no `LICENSE` value and stop until the workspace's decider gives it. `LICENSE` has no default, so `bin/ask run` refuses a run without it ([docs/workflow.md](../../docs/workflow.md#project-types)).
 3. Run `bin/ask run NAME FIELD=value…`. It writes `output/NAME/answers.env`, or refuses with the reason ([docs/workflow.md](../../docs/workflow.md#01-ask-the-answers)); fix the value and run it again.
 4. Show the operator the answers file.
 

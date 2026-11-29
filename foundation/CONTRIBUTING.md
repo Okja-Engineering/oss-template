@@ -20,7 +20,7 @@ Pick the lowest rung that fits; when unsure, go one up. Not enforced.
 
 ## Work folders
 
-A work folder, `docs/work/NNNN-slug/`, numbered from `0001`, holds a change's `intent.md`, then `spec.md`, then `plan.md`, each copied from [docs/templates/](docs/templates/). Each document, and each RFC and ADR, opens with a status line, `**Status:** draft. **Decider:** NAME.`, naming a decider listed in [GOVERNANCE.md § Deciders](GOVERNANCE.md#deciders), and only a listed decider changes it. Not enforced.
+A work folder, `docs/work/NNNN-slug/`, numbered from `0001`, holds a change's `intent.md`, then `spec.md`, then `plan.md`, each copied from [docs/templates/](docs/templates/). Each of these documents, and each RFC and ADR, opens with a status line naming a decider listed in [GOVERNANCE.md § Deciders](GOVERNANCE.md#deciders), such as `**Status:** draft. **Decider:** NAME.`: a work folder's documents and an RFC start `draft`, an ADR `proposed`, and only a listed decider changes the status. Not enforced.
 
 ## Commits
 
