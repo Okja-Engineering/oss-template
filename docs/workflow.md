@@ -84,7 +84,7 @@ A free-text answer, a `text`, `description` or `list` value, holding a common to
 
 ### When publish fails
 
-- A refusal before any step publishes nothing: the agent explains it and routes it to the stage that fixes it, stage 03 for no pass, stage 02's `bin/render NAME --replace` for a render not at `HEAD`, a merge and `git fetch` for a `HEAD` not on `origin/main`, or `gh` installed.
+- A refusal before any step publishes nothing: the agent explains it and routes it to the stage that fixes it, stage 03 for no pass, stage 02's `bin/render NAME --replace`, as [Replacing a render](#replacing-a-render) sets out, for a render not at `HEAD`, a merge and `git fetch` for a `HEAD` not on `origin/main`, or `gh` installed.
 - A step that fails stops the run, with `publish.md` holding its intent line and no done line. There is no resume: the operator finishes, by hand, each step `publish.md` has no done line for, and a second `bin/publish --apply` refuses the existing `publish.md`.
 
 ## The target
