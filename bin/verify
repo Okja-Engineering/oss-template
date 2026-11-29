@@ -165,10 +165,14 @@ else
   record pass "a rerun, committing nothing; the recorded SHA stays $sha" '' "$ran" || refuse "cannot write $verify_md"
 fi
 
-# The clone command, the operator's <dir> a new path outside the target.
+# The clone command, the operator's <dir> a new path outside the target; a
+# path holding anything but plain characters is single-quoted, each ' in it
+# written '\'' (through variables, as bash 3.2 reads a quote in the
+# replacement differently).
 from=$ws/$repo
+sq="'" esc="'\\''"
 case "$from" in
-  *[!A-Za-z0-9/._-]*) from="'${from//\'/\'\\\'\'}'" ;;
+  *[!A-Za-z0-9/._-]*) from="'${from//$sq/$esc}'" ;;
 esac
 printf 'bin/verify: %s passes; its first commit is %s, on refs/verify/root in %s\n' "$name" "$sha" "$repo"
 printf 'For a working repository, run this with <dir> a new path outside the target, then bin/setup in <dir>:\n'
