@@ -153,6 +153,12 @@ refused "an argument that is not FIELD=value" "not FIELD=value: OWNER" setup OWN
 refused "a field given twice" "OWNER is given twice" setup OWNER=a OWNER=b
 refused "an email address in free text" "free text holds no email address" setup 'HOLDER=a.person@example.org'
 refused "a rule word in free text" "free text holds no rule word" setup 'HOLDER=It never ends'
+# A token shape in a list item, the token built at run time (TAC33).
+fixture_append "$R/shared/answers.tsv" "$(row PEOPLE setup list no - - 'A Person' 'Who decides?')"
+fixture_commit "$R" "test: a list field"
+ask setup
+refused "a token in a list item" "PEOPLE: free text holds no token, and this looks like a GitHub token" \
+  setup "PEOPLE=A Person, ghp_$(rep 36 x)"
 refused "a TARGET_ROOT holding a .. component" "a path holds no empty, . or .. component" setup 'TARGET_ROOT=/srv/../etc'
 refused "a TARGET_ROOT holding a . component" "a path holds no empty, . or .. component" setup 'TARGET_ROOT=/srv/./targets'
 refused "a TARGET_ROOT ending in /" "a path holds no empty, . or .. component" setup 'TARGET_ROOT=/srv/targets/'
@@ -433,6 +439,9 @@ B' 'DESCRIPTION=B'
 rrefused "a value holding {{" "TITLE: the value holds {{" run widget 'TITLE=A {{NAME}}' 'DESCRIPTION=B'
 rrefused "a rule word in a text field" "free text holds no rule word, and this holds \"never\"" run widget 'TITLE=It never stops' 'DESCRIPTION=B'
 rrefused "an email address in a text field" "email" run widget 'TITLE=Mail a.person@example.org' 'DESCRIPTION=B'
+rrefused "a token in DESCRIPTION, built at run time (TAC33)" \
+  "DESCRIPTION: free text holds no token, and this looks like an AWS access key" \
+  run widget 'TITLE=A' "DESCRIPTION=Keyed AKIA$(rep 16 X)"
 rrefused "a missing field" "TITLE" run widget 'DESCRIPTION=B'
 rrefused "a setup field given outside --setup-override" "OWNER is a setup field: give it after --setup-override" run widget 'TITLE=A' 'DESCRIPTION=B' OWNER=acme
 rrefused "a run field given to --setup-override" "TITLE is a run field, not a setup field" \

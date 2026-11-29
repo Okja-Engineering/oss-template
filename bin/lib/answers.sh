@@ -21,8 +21,9 @@
 # among them), no U+2028 or U+2029, and no `{{`; an answers file holds no
 # NUL byte, so the validator judges the bytes every reader gets. A `select`
 # value is exactly one of its listed values. `text`, `description`
-# and `list` are free text: no email address (decisions 109, 114) and no
-# word from foundation/bin/lib/rules.sh's lists (decision 73). A `list`
+# and `list` are free text: no email address (decisions 109, 114), no
+# word from foundation/bin/lib/rules.sh's lists (decision 73) and no token
+# shape from bin/lib/secrets.sh (decision 234). A `list`
 # value is its items joined by `,`, each trimmed and none empty. A GitHub
 # login, in `owner`, `login-or-team` and `url`, is at most 39 characters,
 # and a `url`'s repository is not `.` or `..`. A `path` value, with its `~`
@@ -167,6 +168,8 @@ ANSWERS_UTF8=$'([\x20-\x7e]|\xc2[\xa0-\xbf]|[\xc3-\xdf][\x80-\xbf]|\xe0[\xa0-\xb
 ANSWERS_LIB=$(CDPATH='' cd -- "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # The workspace this library is in, whose working trees no TARGET_ROOT is in.
 ANSWERS_WS=$(CDPATH='' cd -- "$ANSWERS_LIB/../.." && pwd)
+# shellcheck source-path=SCRIPTDIR source=secrets.sh
+. "$ANSWERS_LIB/secrets.sh"
 # rules.sh reads Markdown through links.sh's subset.
 # shellcheck source-path=SCRIPTDIR source=../../foundation/bin/lib/links.sh
 . "$ANSWERS_LIB/../../foundation/bin/lib/links.sh"
@@ -892,8 +895,8 @@ answers__want() {
   esac
 }
 
-# answers__free FIELD VALUE: free text holds no email address and no rule
-# word; exit 2 when either cannot be looked for.
+# answers__free FIELD VALUE: free text holds no email address, no rule word
+# and no token shape; exit 2 when one cannot be looked for.
 answers__free() {
   local word
   grep -Eq -e "$ANSWERS_EMAIL" <<<"$2"
@@ -907,5 +910,12 @@ answers__free() {
     0) answers__no "$1" "free text holds no rule word, and this holds \"$word\" (foundation/bin/lib/rules.sh)" ;;
     1) ;;
     *) answers__cannot "$1" "look for a rule word in the value" ;;
+  esac || return
+  # The kind alone, so the refusal never repeats the token.
+  word=$(secrets_match "$2")
+  case $? in
+    0) answers__no "$1" "free text holds no token, and this looks like $word (bin/lib/secrets.sh)" ;;
+    1) ;;
+    *) answers__cannot "$1" "look for a token in the value" ;;
   esac
 }

@@ -280,6 +280,21 @@ no DESCRIPTION 'Always fast' "Always"
 no PEOPLE 'A Person, Must Person' "Must"
 ok TARGET_ROOT '/srv/never'
 
+# A common token shape in free text (row 7.2 kept small; decision 234), each
+# token built here at run time, so this file holds none (TAC33).
+GH_TOKEN="ghp_$(rep 36 x)"
+AWS_KEY="AKIA$(rep 16 X)"
+SLACK_TOKEN="xoxb-$(rep 12 1)-abc"
+KEY_HEADER="-----BEGIN RSA PRIV""ATE KEY-----"
+no DESCRIPTION "Deploys with $GH_TOKEN" "a GitHub token"
+no TITLE "Keyed $AWS_KEY" "an AWS access key"
+no PEOPLE "A Person, $SLACK_TOKEN" "a Slack token"
+no DESCRIPTION "$KEY_HEADER" "a private key"
+out=$(answers_check "$S" DESCRIPTION "Deploys with $GH_TOKEN" 2>&1)
+assert_not_contains "$out" "$GH_TOKEN" "  and the refusal does not repeat the token"
+ok DESCRIPTION 'Wraps the ghp_ prefix and AKIA keys, xoxb- and BEGIN KEY'
+ok TARGET_ROOT "/srv/$GH_TOKEN"
+
 # DESCRIPTION's limit, in UTF-8 characters, not bytes (decisions 120, 148).
 ok DESCRIPTION "$(rep 350 'é')"
 no DESCRIPTION "$(rep 351 'é')" "350"
