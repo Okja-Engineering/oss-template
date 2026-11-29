@@ -8,7 +8,7 @@ Read this first in a session that runs the workflow. It maps a request to where 
 |---|---|---|
 | create a repository called NAME | stage 01-ask | S2 |
 | setup: the operator's defaults | `bin/ask setup` | S2 |
-| status: what a run does next | `bin/status` | S4 |
+| status: what a run does next | `bin/status` | deferred |
 
 The workspace is pre-launch: setup and stages 01 and 02 run, and the rest lands with its slice ([docs/workflow.md](docs/workflow.md#status)).
 

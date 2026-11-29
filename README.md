@@ -4,7 +4,7 @@ A workspace an agent will run to create a new Okja repository: you will answer a
 
 ## Status
 
-Pre-launch. The workspace is being built in ten slices, and until the last one merges and the live check passes, `main` may hold an incomplete foundation. [docs/workflow.md](docs/workflow.md#status) says what can run today.
+Pre-launch. The workspace is being built slice by slice, and until the last one, C, merges and its live run passes, `main` may hold an incomplete foundation. [docs/workflow.md](docs/workflow.md#status) says what can run today.
 
 ## How it works
 
