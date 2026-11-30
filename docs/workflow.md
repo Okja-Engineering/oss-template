@@ -80,7 +80,7 @@ On a pass, `bin/verify` prints the clone command, `mkdir <dir> && git init --tem
 
 `bin/publish --apply` writes `stages/04-publish/output/NAME/publish.md` first, with the line, the approver, the basis, the time and the SHA, then an intent line before each step and a done line after it. It creates the repository with `gh`, turns rebase merging off and, when public, private vulnerability reporting on, then pushes the SHA from verify's `repo.git` to `main` at the URL `gh repo view` gives, which it records, with `gh auth git-credential` as the credential helper on that push alone, never forced. Last, it opens the first issue, `Produced by WORKSPACE_URL at <workspace SHA>`, listing the render fields and the fingerprint. `WORKSPACE_URL` is a setup field, this workspace's GitHub URL.
 
-A free-text answer, a `text`, `description` or `list` value, holding a common token shape, a GitHub, AWS or Slack token or a private key's header, is refused by `bin/ask` and `bin/check setup`, through the patterns in `bin/lib/secrets.sh`, so none reaches a published repository.
+A free-text answer, a `text`, `description` or `list` value, holding a common token shape, a GitHub, AWS or Slack token, an Anthropic or OpenAI API key or a private key's header, is refused by `bin/ask` and `bin/check setup`, through the patterns in `bin/lib/secrets.sh`, so none reaches a published repository.
 
 ### When publish fails
 
