@@ -284,15 +284,23 @@ ok TARGET_ROOT '/srv/never'
 # token built here at run time, so this file holds none (TAC33).
 GH_TOKEN="ghp_$(rep 36 x)"
 AWS_KEY="AKIA$(rep 16 X)"
-SLACK_TOKEN="xoxb-$(rep 12 1)-abc"
+SLACK_TOKEN="xoxb-$(rep 12 1)-$(rep 13 2)-$(rep 6 AbC1)"
+ANTHROPIC_KEY="sk-ant-api03-$(rep 24 Ab1_-)"
+OPENAI_KEY="sk-$(rep 12 Ab1x)"
+OPENAI_PROJECT_KEY="sk-proj-$(rep 30 Ab1_-)"
 KEY_HEADER="-----BEGIN RSA PRIV""ATE KEY-----"
 no DESCRIPTION "Deploys with $GH_TOKEN" "a GitHub token"
 no TITLE "Keyed $AWS_KEY" "an AWS access key"
 no PEOPLE "A Person, $SLACK_TOKEN" "a Slack token"
+no DESCRIPTION "Calls Claude with $ANTHROPIC_KEY" "an Anthropic API key"
+no TITLE "Keyed $OPENAI_KEY" "an OpenAI API key"
+no PEOPLE "A Person, $OPENAI_PROJECT_KEY" "an OpenAI API key"
 no DESCRIPTION "$KEY_HEADER" "a private key"
 out=$(answers_check "$S" DESCRIPTION "Deploys with $GH_TOKEN" 2>&1)
 assert_not_contains "$out" "$GH_TOKEN" "  and the refusal does not repeat the token"
-ok DESCRIPTION 'Wraps the ghp_ prefix and AKIA keys, xoxb- and BEGIN KEY'
+ok DESCRIPTION 'Wraps the ghp_ prefix and AKIA keys, xoxb-, sk-ant- and BEGIN KEY'
+ok DESCRIPTION 'Signs off with xoxo-hugs-and-kisses'
+ok DESCRIPTION 'A risk-free-and-well-tested-rollout of the task-list-builder'
 ok TARGET_ROOT "/srv/$GH_TOKEN"
 
 # DESCRIPTION's limit, in UTF-8 characters, not bytes (decisions 120, 148).
