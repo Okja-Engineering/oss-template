@@ -7,6 +7,11 @@
 #
 # Output is TAP-like: `ok N - description` or `not ok N - description`, with
 # failure detail on `#` lines.
+#
+# Sourcing it gives the suite an empty stdin, however the suite is run: its
+# caller's may stay open and never end, and a command that reads it would
+# wait forever.
+exec </dev/null
 
 ASSERT_COUNT=0
 ASSERT_FAILED=0
