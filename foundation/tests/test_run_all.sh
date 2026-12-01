@@ -131,6 +131,50 @@ out=$(bash "$RUN_ALL" "$ODD" 2>&1)
 assert_status 1 "$?" "a git failure listing the tracked suites fails the runner"
 assert_contains "$out" "could not list" "  and says so"
 
+# --- an open, silent stdin does not hang a suite ----------------------------
+# A caller's stdin may be no terminal and never end (an agent's shell may
+# give a command a socket), and a fixture_failing stub reads its input to the
+# end. This shell holds the FIFO open and never writes to it; the command
+# does not inherit that end, so if this shell dies, its input ends.
+mkfifo "$SCRATCH/silent.in"
+exec 9<>"$SCRATCH/silent.in"
+# with_silent_stdin COMMAND...: run it, its output in OUT and its exit status
+# in ST. After five seconds its process group is killed, and ST says so.
+with_silent_stdin() {
+  local pid i=0
+  set -m
+  "$@" <"$SCRATCH/silent.in" >"$SCRATCH/silent.out" 2>&1 9>&- &
+  pid=$!
+  set +m
+  while kill -0 "$pid" 2>/dev/null && [ "$i" -lt 50 ]; do
+    sleep 0.1
+    i=$((i + 1))
+  done
+  if kill -0 "$pid" 2>/dev/null; then
+    kill -KILL -- "-$pid"
+    wait "$pid" 2>/dev/null
+    ST="none, still running after 5 seconds"
+  else
+    wait "$pid"
+    ST=$?
+  fi
+  OUT=$(cat "$SCRATCH/silent.out")
+}
+export FAILING_LIB="$TEST_DIR/lib/failing.sh" STUB="$SCRATCH/stub"
+mkdir "$SCRATCH/stdin"
+# shellcheck disable=SC2016 # expanded by the generated suite, not here
+printf '%s\n' '#!/usr/bin/env bash' 'set -u' '. "$ASSERT_LIB"' '. "$FAILING_LIB"' \
+  'fixture_failing "$STUB" git version 1 3' 'PATH="$STUB:$PATH" git version' \
+  'assert_status 3 "$?" "the stub failed"' 'assert_done' >"$SCRATCH/stdin/test_stub.sh"
+with_silent_stdin bash "$RUN_ALL" "$SCRATCH/stdin"
+assert_status 0 "$ST" "a run whose stdin is open and silent finishes"
+assert_contains "$OUT" "the stub failed" "  its suite's stub having failed as asked"
+rm -rf "$STUB"
+with_silent_stdin bash "$SCRATCH/stdin/test_stub.sh"
+assert_status 0 "$ST" "a suite run directly, its stdin open and silent, finishes"
+assert_contains "$OUT" "the stub failed" "  its stub having failed as asked"
+exec 9>&-
+
 # --- the real suite directory is cross-checked ------------------------------
 gone=""
 while IFS= read -r -d '' t; do
